@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -58,15 +59,16 @@ fun <T> LargeDropdownMenu(
 
     Box(modifier = modifier.height(IntrinsicSize.Min)) {
         val selectedItem = items.getOrNull(selectedIndex)
+        val selectedText = selectedItem?.let { selectedItemToString(it) } ?: (notSetLabel ?: "")
+        val fieldState = remember(selectedText) { TextFieldState(selectedText) }
         OutlinedTextField(
+            state = fieldState,
             label = { Text(label) },
-            value = selectedItem?.let { selectedItemToString(it) } ?: (notSetLabel ?: ""),
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
             trailingIcon = {
                 ExposedDropdownMenuDefaults.TrailingIcon(expanded)
             },
-            onValueChange = { },
             readOnly = true,
         )
 

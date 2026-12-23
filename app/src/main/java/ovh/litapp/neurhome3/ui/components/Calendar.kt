@@ -17,11 +17,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,8 +34,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
 import ovh.litapp.neurhome3.data.models.Event
 import ovh.litapp.neurhome3.ui.home.CalendarUIState
 import java.time.LocalDate
@@ -93,18 +95,31 @@ private fun CalendarContent(
 ) {
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
-    var lastInteractionTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    // Held outside snapshot state: pointer events update it on every move and this composable
+    // must not recompose (or restart the timer) for each one. The SharedFlow restart signal is
+    // collected below instead.
+    val lastInteractionTime = remember { AtomicLong(System.currentTimeMillis()) }
+    val interactionEvents = remember {
+        MutableSharedFlow<Unit>(
+            extraBufferCapacity = 1,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
+    }
 
-    LaunchedEffect(lastInteractionTime) {
-        delay(INACTIVITY_TIMEOUT_MS)
-        listState.animateScrollToItem(0)
+    LaunchedEffect(Unit) {
+        interactionEvents
+            .onStart { emit(Unit) }
+            .collectLatest {
+                delay(INACTIVITY_TIMEOUT_MS)
+                listState.animateScrollToItem(0)
+            }
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                if (System.currentTimeMillis() - lastInteractionTime >= INACTIVITY_TIMEOUT_MS) {
+                if (System.currentTimeMillis() - lastInteractionTime.get() >= INACTIVITY_TIMEOUT_MS) {
                     coroutineScope.launch {
                         listState.scrollToItem(0)
                     }
@@ -143,7 +158,8 @@ private fun CalendarContent(
                             awaitPointerEventScope {
                                 while (true) {
                                     awaitPointerEvent(pass = PointerEventPass.Initial)
-                                    lastInteractionTime = System.currentTimeMillis()
+                                    lastInteractionTime.set(System.currentTimeMillis())
+                                    interactionEvents.tryEmit(Unit)
                                 }
                             }
                         }

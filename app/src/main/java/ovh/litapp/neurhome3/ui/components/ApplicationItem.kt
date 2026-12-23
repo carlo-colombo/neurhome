@@ -2,19 +2,21 @@ package ovh.litapp.neurhome3.ui.components
 
 import android.Manifest
 import androidx.appcompat.content.res.AppCompatResources
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlexBox
+import androidx.compose.foundation.layout.FlexBoxConfig
+import androidx.compose.foundation.layout.FlexWrap
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Looks3
@@ -251,7 +253,6 @@ internal fun ApplicationItem(
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ApplicationItemComponent(
     app: Application,
@@ -328,14 +329,15 @@ private fun ApplicationManagement(
     onTagsChanged: (Set<String>) -> Unit,
 ) {
     val stableKey = app.stableListKey()
-    var alias by remember(stableKey) { mutableStateOf(app.alias) }
+    val aliasState = remember(stableKey) { TextFieldState(app.alias) }
     var savedAlias by remember(stableKey) { mutableStateOf(app.alias) }
     var aliasWasFocused by remember(stableKey) { mutableStateOf(false) }
     val latestApp by rememberUpdatedState(app)
 
-    // The field edits local state only; the alias is written once editing ends
+    // The field edits the TextFieldState only; the alias is written once editing ends
     // (the field losing focus or this management panel leaving the composition).
     val persistAlias = {
+        val alias = aliasState.text.toString()
         if (alias != savedAlias) {
             tagActions.setAlias(latestApp, alias)
             savedAlias = alias
@@ -348,8 +350,7 @@ private fun ApplicationManagement(
     Text(text = "${app.packageName} (${String.format(Locale.ENGLISH, "%.2f", app.score)})")
 
     TextField(
-        value = alias,
-        onValueChange = { alias = it },
+        state = aliasState,
         label = { Text("Application alias") },
         modifier = Modifier
             .fillMaxWidth()
@@ -389,6 +390,11 @@ private fun ApplicationManagement(
     }
 }
 
+private val TagSelectorFlexBoxConfig = FlexBoxConfig {
+    wrap(FlexWrap.Wrap)
+    gap(row = 4.dp, column = 8.dp)
+}
+
 @Composable
 private fun TagSelector(
     availableTags: List<String>,
@@ -397,10 +403,9 @@ private fun TagSelector(
 ) {
     Column {
         Text(text = "Tags", style = MaterialTheme.typography.labelLarge)
-        FlowRow(
+        FlexBox(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            config = TagSelectorFlexBoxConfig,
         ) {
             availableTags.sortedWith(String.CASE_INSENSITIVE_ORDER).forEach { tag ->
                 FilterChip(

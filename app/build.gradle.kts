@@ -93,6 +93,15 @@ android {
         versionName = findProperty("android.versionName").toString()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Compose 1.13 captures a screenshot and a UI/semantics hierarchy dump when an
+        // instrumented test fails, which makes the uploaded emulator report actionable
+        // without editing each test.
+        testInstrumentationRunnerArguments.putAll(
+            mapOf(
+                "androidx.compose.ui.test.failure.isScreenshotCaptureEnabled" to "true",
+                "androidx.compose.ui.test.failure.isUiHierarchyCaptureEnabled" to "true",
+            )
+        )
         vectorDrawables {
             useSupportLibrary = true
         }

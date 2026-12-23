@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -29,12 +31,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import ovh.litapp.neurhome3.application.AppViewModelFactory
 import ovh.litapp.neurhome3.data.repositories.TagMoveDirection
@@ -204,8 +208,13 @@ fun UncategorizedScreen(
     }
     val applications by applicationsFlow
         .collectAsStateWithLifecycle(emptyList())
-    var name by remember { mutableStateOf("") }
+    val nameState = rememberTextFieldState()
     var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(nameState) {
+        snapshotFlow { nameState.text.toString() }
+            .drop(1)
+            .collect { error = null }
+    }
     val contentModifier = modifier.fillMaxSize().padding(16.dp)
     val tagsFlow = remember(viewModel) {
         viewModel?.tags ?: kotlinx.coroutines.flow.flowOf(emptyList())
@@ -222,18 +231,18 @@ fun UncategorizedScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedTextField(
-                value = name,
-                onValueChange = { name = it; error = null },
+                state = nameState,
                 label = { Text("New tag") },
                 isError = error != null,
                 modifier = Modifier.weight(1f).testTag(TagNameInputTestTag),
             )
             IconButton(
                 onClick = {
+                    val name = nameState.text.toString()
                     if (name.isBlank()) error = "Tag name cannot be blank"
                     else onCreateTag(name) { created ->
                         error = if (created) null else "Tag already exists"
-                        if (created) name = ""
+                        if (created) nameState.clearText()
                     }
                 },
                 modifier = Modifier.testTag(CreateTagButtonTestTag),
