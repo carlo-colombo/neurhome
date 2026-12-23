@@ -23,6 +23,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -101,13 +102,16 @@ fun UsageFilters(
             "Time: ${uiState.selectedTime.format(DateTimeFormatter.ofPattern("HH:mm"))}",
             style = MaterialTheme.typography.titleSmall
         )
-        Slider(
+        val sliderState = rememberSliderState(
             value = (uiState.selectedTime.hour * 60 + uiState.selectedTime.minute).toFloat(),
+            trackRange = 0f..1439f,
+        )
+        Slider(
+            state = sliderState,
             onValueChange = {
                 val totalMinutes = it.toInt()
                 onTimeSelected(LocalTime.of(totalMinutes / 60, totalMinutes % 60))
             },
-            valueRange = 0f..1439f
         )
 
         Text("Wifi / SSID", style = MaterialTheme.typography.titleSmall)
