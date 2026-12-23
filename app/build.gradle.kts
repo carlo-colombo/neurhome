@@ -78,7 +78,12 @@ dependencies {
 
 android {
     namespace = "ovh.litapp.neurhome3"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            // Compose 1.13.x requires compileSdk 37.1; targetSdk stays 37.
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "ovh.litapp.neurhome3"
